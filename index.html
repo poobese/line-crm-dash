@@ -55,7 +55,7 @@ input,textarea,select{
 input:focus,textarea:focus,select:focus{
   outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(255,45,85,.16),var(--glow-r);
 }
-input::placeholder,textarea::placeholder{color:#6d5c5a}
+input::placeholder,textarea::placeholder{color:#c8b3ac}
 button{font-family:inherit;cursor:pointer;border:0;border-radius:11px;padding:12px;font-size:14.5px;font-weight:700;transition:transform .08s, filter .15s}
 button:active{transform:translateY(1px)}
 .btn{
@@ -123,10 +123,47 @@ tr:hover td{background:rgba(255,45,85,.04)}
 .bl{display:flex;gap:6px;margin-top:6px;font-size:10px;color:#b7a29b}
 .bl span{flex:1;text-align:center}
 pre{font-family:inherit}
+
+/* ---------- แชทสอบถาม ---------- */
+.chatwrap{display:flex;flex-direction:column;height:calc(100dvh - 285px);min-height:340px}
+.chatlist{flex:1;overflow-y:auto;padding:4px 2px 8px;scroll-behavior:smooth}
+.rowai{display:flex;gap:8px;align-items:flex-end;margin:9px 0}
+.ava{width:28px;height:28px;border-radius:50%;flex:0 0 28px;display:flex;align-items:center;justify-content:center;
+  font-size:11.5px;font-weight:800;color:#1a0308;letter-spacing:.3px;
+  background:linear-gradient(135deg,#ffe9a8,#ff2d55);box-shadow:0 0 14px rgba(255,45,85,.5)}
+.bub{max-width:80%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.bub.ai{background:rgba(24,12,16,.94);border:1px solid rgba(255,207,92,.22);border-bottom-left-radius:5px;
+  box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.bub.me{margin-left:auto;border-bottom-right-radius:5px;font-weight:600;color:#1a0308;
+  background:linear-gradient(135deg,#ff2d55,#ff7a3d);box-shadow:0 6px 18px rgba(255,45,85,.28)}
+.mewrap{display:flex;flex-direction:column;align-items:flex-end}
+.tm{font-size:9.5px;color:#a2918a;margin:4px 0 0 6px}
+.tm.me{align-self:flex-end;margin:4px 6px 0 0}
+.grp{margin-top:-2px!important}
+.tick{font-size:10px;opacity:.8;margin-left:6px}
+.bub.ai.typing-b{width:fit-content;padding:13px 15px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;font-size:12px;padding:8px 12px;border-radius:99px;background:rgba(255,207,92,.07);
+  border:1px solid rgba(255,207,92,.28);color:#ffe9a8;font-weight:600}
+.inputbar{display:flex;gap:8px;align-items:flex-end;padding:7px 7px 7px 10px;border-radius:20px;
+  background:rgba(32,17,22,.96);border:1px solid rgba(255,45,85,.45);box-shadow:0 8px 26px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,207,92,.08)}
+.inputbar:focus-within{border-color:rgba(255,207,92,.7);box-shadow:0 0 0 3px rgba(255,45,85,.15)}
+.inputbar textarea{flex:1;margin:0;border:0;background:transparent;padding:11px 4px;font-size:15px;resize:none;max-height:96px;color:#fff6f1}
+.inputbar textarea:focus{box-shadow:none}
+.send-btn{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:17px;color:#1a0308;background:linear-gradient(135deg,#ff2d55,#ffcf5c);box-shadow:0 0 16px rgba(255,45,85,.45)}
+.send-btn:disabled{opacity:.5;box-shadow:none}
+.typing{display:inline-flex;gap:3px;align-items:center;height:14px}
+.typing i{width:6px;height:6px;border-radius:50%;background:#ffcf5c;animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.empty-chat{text-align:center;color:var(--muted);font-size:12.5px;padding:16px 0}
+
 </style></head><body><div class="wrap">
 <div class="row" style="justify-content:space-between;margin-bottom:10px">
   <div><h1>🟢 LINE CRM Command Center</h1>
-  <div style="font-size:11.5px;color:var(--muted);margin-top:2px">ทุกอย่างสั่งจากหน้านี้ · เพิ่ม OA เองได้</div></div>
+  <div id="hdrSub" style="font-size:11.5px;color:var(--muted);margin-top:2px">ทุกอย่างสั่งจากหน้านี้ · เพิ่ม OA เองได้</div></div>
   <button class="ghost" id="doLogout" style="display:none">ออก</button>
 </div>
 
@@ -256,13 +293,14 @@ pre{font-family:inherit}
 
   <!-- ===== สอบถาม Hermes ===== -->
   <div id="pane-ask" class="hide">
-    <div class="card">
-      <h2>สอบถาม Hermes</h2>
-      <p class="msg" style="margin:0 0 10px">ถามเป็นภาษาพูดได้ เช่น “ลูกค้าหายเกิน 15 วันมีกี่คน” · Hermes จะตอบในหน้านี้ (ภายใน ~2 นาที)</p>
-      <div id="chatBox" style="max-height:44vh;overflow:auto;padding:2px 0"></div>
-      <textarea id="askText" rows="2" placeholder="พิมพ์คำถาม…" style="margin-top:8px"></textarea>
-      <button class="btn" id="askSend">ส่งคำถาม</button>
-      <p class="msg" id="askMsg"></p>
+    <div class="chatwrap">
+      <div class="chatlist" id="chatBox"></div>
+      <div class="chips" id="askChips"></div>
+      <div class="inputbar">
+        <textarea id="askText" rows="1" enterkeyhint="send" autocomplete="off" placeholder="ถาม Hermes…"></textarea>
+        <button class="send-btn" id="askSend" aria-label="ส่ง">➤</button>
+      </div>
+      <p class="msg" id="askMsg" style="margin:6px 2px 0"></p>
     </div>
   </div>
 
@@ -404,6 +442,10 @@ $('oaReload').onclick=()=>loadOaOptions().then(()=>{ if(tab==='home') loadHome()
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   tab=b.dataset.t;
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  const filterCard=document.querySelector('#app > .card');
+  if(filterCard) filterCard.style.display = (tab==='ask') ? 'none' : '';
+  const sub=document.getElementById('hdrSub');
+  if(sub) sub.style.display = (tab==='ask') ? 'none' : '';
   for(const t of ['home','oa','contacts','push','import','reports','team','flex','monitor','ask']) $('pane-'+t).classList.toggle('hide',t!==tab);
   if(tab==='home') loadHome();
   if(tab==='oa') loadOas();
@@ -700,46 +742,104 @@ async function loadTemplates(){
 
 
 /* ---------- สอบถาม Hermes ---------- */
+const SUGGEST = [
+  'ลูกค้าหายเกิน 15 วันมีกี่คน',
+  'ลูกค้าหาย 3-6 วันมีกี่คน',
+  'แคมเปญล่าสุดส่งถึงกี่คน',
+  'OA ไหนเงียบผิดปกติ',
+  'สรุปสถานะระบบวันนี้',
+];
 let chatTimer=null;
+
+function renderChips(rows){
+  const hasTalk=(rows||[]).length>0;
+  $('askChips').innerHTML = hasTalk ? '' : SUGGEST.map(t=>
+    `<button data-chips="${esc(t)}">${esc(t)}</button>`).join('');
+  $('askChips').querySelectorAll('[data-chips]').forEach(b=>b.onclick=()=>{
+    $('askText').value=b.dataset.chips; $('askText').focus();
+  });
+}
+
 function startChat(){
   loadChat();
   if(chatTimer) clearInterval(chatTimer);
-  chatTimer=setInterval(()=>{ if(tab==='ask') loadChat(); }, 6000);
+  chatTimer=setInterval(()=>{ if(tab==='ask') loadChat(); }, 5000);
 }
 
 async function loadChat(){
   const {data,error}=await sb.from('crm_chat').select('id,role,text,status,created_at').order('created_at').limit(40);
   if(error){$('askMsg').className='msg err';$('askMsg').textContent=error.message;return;}
   const rows=data||[];
-  $('chatBox').innerHTML=rows.map(m=>`
-    <div style="display:flex;justify-content:${m.role==='user'?'flex-end':'flex-start'};margin:6px 0">
-      <div style="max-width:82%;padding:9px 12px;border-radius:13px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;
-        ${m.role==='user'
-          ? 'background:linear-gradient(96deg,rgba(255,45,85,.22),rgba(255,207,92,.18));border:1px solid rgba(255,45,85,.35);border-bottom-right-radius:4px'
-          : 'background:rgba(20,10,13,.9);border:1px solid rgba(255,207,92,.25);border-bottom-left-radius:4px'}">
-        ${esc(m.text)}
-        <div style="font-size:9.5px;opacity:.5;margin-top:3px;text-align:${m.role==='user'?'right':'left'}">
-          ${m.role==='user'?'คุณ':'Hermes'} · ${new Date(m.created_at).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}
-        </div>
-      </div>
-    </div>`).join('') || '<p class="msg">ยังไม่มีบทสนทนา — พิมพ์คำถามแรกได้เลย</p>';
   const pending=rows.filter(r=>r.role==='user'&&r.status==='pending').length;
+  const tm=(iso)=>new Date(iso).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+
+  let html='';
+  if(!rows.length) html='<div class="empty-chat">ยังไม่มีบทสนทนา<br/>ลองถามจากปุ่มด้านล่างได้เลย</div>';
+  const vis = rows.filter(m => String(m.text||'').trim());
+  const sameAs = (a,b) => a && b && a.role===b.role &&
+    Math.abs(new Date(a.created_at)-new Date(b.created_at))<120000;
+  for(let i=0;i<vis.length;i++){
+    const m=vis[i];
+    const contPrev = i>0 && sameAs(vis[i-1], m);      // ต่อจากข้อความก่อนหน้า
+    const contNext = i<vis.length-1 && sameAs(m, vis[i+1]); // ยังมีต่อ
+    if(m.role==='user'){
+      const tick = contNext ? '' : (m.status==='pending' ? ' ✓' : ' ✓✓');
+      html+=`<div class="mewrap"><div class="bub me${contPrev?' grp':''}">${esc(m.text)}<span class="tick">${tick}</span></div>`+
+            (contNext?'':`<div class="tm me">${tm(m.created_at)}</div>`)+`</div>`;
+    } else {
+      html+=`<div class="rowai"><div class="ava"${contPrev?' style="visibility:hidden"':''}>H</div><div>`+
+            `<div class="bub ai${contPrev?' grp':''}">${esc(m.text)}</div>`+
+            (contNext?'':`<div class="tm">Hermes · ${tm(m.created_at)}</div>`)+`</div></div>`;
+    }
+  }
+  if(pending) html+=`<div class="rowai"><div class="ava">H</div><div class="bub ai typing-b"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
+
+  const box=$('chatBox');
+  const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+  box.innerHTML=html;
+  if(atBottom||pending) box.scrollTop=box.scrollHeight;
+
+  renderChips(rows);
   $('askMsg').className='msg';
-  $('askMsg').textContent = pending ? '⏳ Hermes กำลังตอบ ('+pending+' คำถาม) — รอสักครู่ หน้านี้จะอัปเดตเอง' : '';
-  $('chatBox').scrollTop=$('chatBox').scrollHeight;
+  $('askMsg').textContent='';   // ระหว่างตอบมี typing indicator อยู่แล้ว
 }
 
-$('askSend').onclick=async()=>{
-  const text=($('askText').value||'').trim();
+async function sendAsk(){
+  const ta=$('askText'); const text=(ta.value||'').trim();
   if(!text) return;
   $('askSend').disabled=true;
   const {error}=await sb.from('crm_chat').insert([{role:'user',text,status:'pending'}]);
   $('askSend').disabled=false;
   if(error){$('askMsg').className='msg err';$('askMsg').textContent='ส่งไม่สำเร็จ: '+error.message;return;}
-  $('askText').value='';
-  $('askMsg').textContent='ส่งแล้ว — Hermes จะตอบภายใน ~2 นาที';
-  loadChat();
-};
+  ta.value=''; ta.style.height='auto';
+  await loadChat();
+}
+
+$('askSend').onclick=sendAsk;
+
+const ta=$('askText');
+let sending=false;
+async function submitFromKeyboard(ev){
+  ev.preventDefault();
+  if(sending) return;
+  sending=true;
+  try { await sendAsk(); } finally { sending=false; }
+}
+// ช่องทาง 1: keydown ปกติ (เดสก์ท็อป / Android บางรุ่น)
+ta.addEventListener('keydown',(e)=>{
+  if(e.isComposing || e.keyCode===229) return;          // กำลังพิมพ์ภาษาไทย (IME)
+  if(e.key==='Enter' && !e.shiftKey) submitFromKeyboard(e);
+});
+// ช่องทาง 2: beforeinput insertLineBreak (iOS/คีย์บอร์ดไทยที่ Enter ไม่ยิง keydown)
+ta.addEventListener('beforeinput',(e)=>{
+  if(e.inputType==='insertLineBreak') submitFromKeyboard(e);
+});
+$('askText').addEventListener('input',(e)=>{
+  e.target.style.height='auto';
+  e.target.style.height=Math.min(e.target.scrollHeight,96)+'px';
+});
+
+boot();
 
 boot();
 </script></body></html>
