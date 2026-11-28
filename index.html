@@ -188,11 +188,11 @@ pre{font-family:inherit}
     <button data-t="home" class="on">ภาพรวม</button>
     <button data-t="oa">OA</button>
     <button data-t="contacts">ลูกค้า</button>
-    <button data-t="push">ยิง Push</button>
+    <button data-t="push">ส่งข้อความ</button>
     <button data-t="import">นำเข้า</button>
     <button data-t="reports">รายงาน</button>
     <button data-t="team">ทีม</button>
-    <button data-t="flex">Flex</button>
+    <button data-t="flex">การ์ดข้อความ</button>
     <button data-t="monitor">ตรวจระบบ</button>
     <button data-t="ask">สอบถาม</button>
   </div>
@@ -284,11 +284,11 @@ pre{font-family:inherit}
   <!-- ===== ตรวจระบบ ===== -->
   <div id="pane-monitor" class="hide">
     <div class="card">
-      <h2>สุขภาพ OA / Webhook</h2>
-      <p class="msg" style="margin:0">ดูว่า OA ไหนเงียบผิดปกติ · มี error ล่าสุดอะไร · ต้องแก้ตรงไหน</p>
+      <h2>สุขภาพ OA และช่องรับข้อความ</h2>
+      <p class="msg" style="margin:0">ดูว่า OA ไหนเงียบผิดปกติ · ข้อผิดพลาดล่าสุดคืออะไร · ต้องแก้ตรงไหน</p>
     </div>
     <div id="monList"></div>
-    <div class="card"><h2>เหตุการณ์ล่าสุด (20 รายการ)</h2><div id="monEvents"></div></div>
+    <div class="card"><h2>ความเคลื่อนไหวล่าสุด (20 รายการ)</h2><div id="monEvents"></div></div>
   </div>
 
   <!-- ===== สอบถาม Hermes ===== -->
@@ -297,7 +297,7 @@ pre{font-family:inherit}
       <div class="chatlist" id="chatBox"></div>
       <div class="chips" id="askChips"></div>
       <div class="inputbar">
-        <textarea id="askText" rows="1" enterkeyhint="send" autocomplete="off" placeholder="ถาม Hermes…"></textarea>
+        <textarea id="askText" rows="1" enterkeyhint="send" autocomplete="off" placeholder="พิมพ์คำถามถึง Hermes…"></textarea>
         <button class="send-btn" id="askSend" aria-label="ส่ง">➤</button>
       </div>
       <p class="msg" id="askMsg" style="margin:6px 2px 0"></p>
@@ -307,9 +307,9 @@ pre{font-family:inherit}
   <!-- ===== Flex: นำเข้า JSON ===== -->
   <div id="pane-flex" class="hide">
     <div class="card">
-      <h2>นำเข้าเทมเพลต Flex (JSON)</h2>
+      <h2>นำเข้าการ์ดข้อความ (ไฟล์ JSON)</h2>
       <p class="msg" style="margin:0 0 10px">
-        เอาไฟล์ JSON ที่ออกแบบไว้ (จาก LINE Flex Simulator / เครื่องมืออื่น) มาวางหรือแนบไฟล์ —
+        เอาไฟล์ JSON ที่ออกแบบไว้ (จากเครื่องมือออกแบบการ์ดของ LINE หรือเครื่องมืออื่น) มาวางหรือแนบไฟล์ —
         ระบบจะตรวจลิงก์/ขนาดป้ายปุ่ม/รูป แล้วบันทึกเป็นเทมเพลต
       </p>
       <input type="file" id="fxFile" accept=".json,application/json"/>
@@ -323,23 +323,23 @@ pre{font-family:inherit}
       <h2>ตัวอย่างการ์ด</h2>
       <div id="fxPreviewBody"></div>
     </div>
-    <div class="card"><h2>เทมเพลตที่บันทึกไว้</h2><div id="tplList"></div></div>
+    <div class="card"><h2>การ์ดที่บันทึกไว้</h2><div id="tplList"></div></div>
   </div>
 
   <!-- ===== ตรวจระบบ ===== -->
   <div id="pane-monitor" class="hide">
     <div class="card">
-      <h2>สุขภาพ OA / Webhook</h2>
-      <p class="msg" style="margin:0">ดูว่า OA ไหนเงียบผิดปกติ · มี error ล่าสุดอะไร · ต้องแก้ตรงไหน</p>
+      <h2>สุขภาพ OA และช่องรับข้อความ</h2>
+      <p class="msg" style="margin:0">ดูว่า OA ไหนเงียบผิดปกติ · ข้อผิดพลาดล่าสุดคืออะไร · ต้องแก้ตรงไหน</p>
     </div>
     <div id="monList"></div>
-    <div class="card"><h2>เหตุการณ์ล่าสุด (20 รายการ)</h2><div id="monEvents"></div></div>
+    <div class="card"><h2>ความเคลื่อนไหวล่าสุด (20 รายการ)</h2><div id="monEvents"></div></div>
   </div>
 
   <!-- ===== Flex Builder ===== -->
   <div id="pane-flex" class="hide">
     <div class="card">
-      <h2>สร้างการ์ด Flex (เทมเพลตสำเร็จ)</h2>
+      <h2>สร้างการ์ดข้อความ</h2>
       <select id="fxTpl"></select>
       <input id="fxTitle" placeholder="หัวข้อ"/>
       <input id="fxSub" placeholder="คำอธิบายสั้น"/>
@@ -514,7 +514,7 @@ $('oaSave').onclick=async()=>{
   $('oaMsg').className='msg';$('oaMsg').textContent='กำลังบันทึก…';
   const {ok,status,json}=await api('/api/oa',payload);
   if(!ok){$('oaMsg').className='msg err';$('oaMsg').textContent='ผิดพลาด ('+status+'): '+(json.error||'');return;}
-  $('oaMsg').textContent='บันทึกแล้ว · Webhook: '+location.origin+json.oa.webhook_path;
+  $('oaMsg').textContent='บันทึกแล้ว · ที่อยู่รับข้อความ: '+location.origin+json.oa.webhook_path;
   $('oaSecret').value='';$('oaToken').value='';
   loadOas();
 };
