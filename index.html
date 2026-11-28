@@ -137,9 +137,13 @@ pre{font-family:inherit}
 </section>
 
 <section id="app" class="hide">
-  <div class="row" style="margin-bottom:10px">
-    <select id="oaSel" style="margin:0"><option value="">ทุก OA</option></select>
-    <button class="ghost" id="oaReload" title="รีเฟรชรายการ OA">⟳</button>
+  <div class="card" style="padding:11px;margin-bottom:10px">
+    <div class="row" style="gap:8px">
+      <select id="oaSel" style="margin:0"><option value="">ทุก OA</option></select>
+      <select id="segSel" style="margin:0"></select>
+      <button class="ghost" id="oaReload" title="รีเฟรชรายการ OA">⟳</button>
+    </div>
+    <p class="msg" id="segSummary" style="margin:7px 0 0"></p>
   </div>
 
   <div class="tabs">
@@ -202,10 +206,7 @@ pre{font-family:inherit}
     <div class="card">
       <input id="ctitle" placeholder="ชื่อแคมเปญ (ภายใน)"/>
       <textarea id="cbody" rows="4" placeholder="ข้อความที่จะส่ง…"></textarea>
-      <div class="row" style="gap:8px"><input id="cbrand" placeholder="แบรนด์ (เว้นว่าง = ทุกแบรนด์)"/>
-      <input id="ctags" placeholder="ป้าย คั่นด้วย ,"/></div>
-      <label style="font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center;margin:2px 0 10px">
-        <input id="cconsent" type="checkbox" checked style="width:auto;margin:0"/> เฉพาะที่ยินยอมรับข่าว</label>
+      <p class="msg" id="pushTarget" style="margin:0 0 10px"></p>
       <button class="btn2" id="doSave">บันทึกฉบับร่าง</button>
       <p class="msg" id="campMsg"></p>
     </div>
@@ -298,6 +299,8 @@ $('doLogout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 
 let tab='home';
 let oaSelValue='';
+let segValue='all';
+let SEGMENTS={};
 
 async function loadOaOptions(){
   const {data}=await sb.from('crm_oas').select('slug,name').order('created_at');
@@ -307,7 +310,26 @@ async function loadOaOptions(){
   oaSelValue=sel.value;
   return data||[];
 }
-$('oaSel').onchange=async()=>{ oaSelValue=$('oaSel').value; if(tab==='home') loadHome(); if(tab==='contacts') loadContacts(); };
+$('oaSel').onchange=async()=>{ oaSelValue=$('oaSel').value; updateSegSummary(); if(tab==='home') loadHome(); if(tab==='contacts') loadContacts(); };
+$('segSel').onchange=()=>{ segValue=$('segSel').value; updateSegSummary(); };
+
+function segmentPayload(){
+  const seg={ preset: segValue };
+  if(oaSelValue) seg.oa=oaSelValue;
+  return seg;
+}
+function updateSegSummary(){
+  const {describe}=window.__SEG||{};
+  if(!describe){ return; }
+  $('segSummary').textContent='เป้าหมาย: '+describe({ preset: segValue, oa: oaSelValue });
+}
+async function initSegments(){
+  const mod=await import('./segments.mjs');
+  SEGMENTS=mod.PRESETS; window.__SEG=mod;
+  $('segSel').innerHTML=Object.entries(mod.PRESETS).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+  $('segSel').value=segValue;
+  updateSegSummary();
+}
 $('oaReload').onclick=()=>loadOaOptions().then(()=>{ if(tab==='home') loadHome(); });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   tab=b.dataset.t;
@@ -316,7 +338,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   if(tab==='home') loadHome();
   if(tab==='oa') loadOas();
   if(tab==='contacts') loadContacts();
-  if(tab==='push') loadCampaigns();
+  if(tab==='push'){ loadCampaigns(); if($('pushTarget')&&window.__SEG) $('pushTarget').textContent='เป้าหมาย: '+window.__SEG.describe({preset:segValue,oa:oaSelValue}); }
   if(tab==='reports') loadReports();
   if(tab==='team') loadTeam();
   if(tab==='flex') initFlex();
@@ -334,6 +356,7 @@ async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$('login').classList.remove('hide');$('app').classList.add('hide');$('doLogout').style.display='none';return;}
   $('login').classList.add('hide');$('app').classList.remove('hide');$('doLogout').style.display='';
+  await initSegments();
   await loadOaOptions();
   loadHome();
 }
@@ -422,10 +445,7 @@ async function loadContacts(){
 $('doSave').onclick=async()=>{
   const title=($('ctitle').value||'').trim(), body=($('cbody').value||'').trim();
   if(!title||!body){$('campMsg').className='msg err';$('campMsg').textContent='ต้องมีชื่อและข้อความ';return;}
-  const segment={};
-  const b=($('cbrand').value||'').trim(); if(b) segment.brand=b;
-  const t=($('ctags').value||'').split(',').map(x=>x.trim()).filter(Boolean); if(t.length) segment.tags=t;
-  if($('cconsent').checked) segment.consent_only=true;
+  const segment=segmentPayload();
   const {error}=await sb.from('crm_campaigns').insert([{title,body,segment,status:'draft'}]);
   if(error){$('campMsg').className='msg err';$('campMsg').textContent=error.message;return;}
   $('campMsg').textContent='บันทึกฉบับร่างแล้ว — กด "ทดลองนับ" ก่อนส่งจริง';
@@ -581,7 +601,7 @@ async function doPreview(){
 async function saveFlex(){
   const {fx,problems,template}=await buildFx();
   if(problems.length){$('fxMsg').className='msg err';$('fxMsg').textContent='แก้ก่อน: '+problems.join(' · ');return;}
-  const segment={}; if(oaSelValue){segment.brand=oaSelValue;segment.consent_only=true;} else segment.consent_only=true;
+  const segment=segmentPayload();
   const {error}=await sb.from('crm_campaigns').insert([{ title:'Flex: '+(fx.altText||template), body:fx.altText||'flex', segment, flex:fx, status:'draft' }]);
   if(error){$('fxMsg').className='msg err';$('fxMsg').textContent='บันทึกไม่สำเร็จ: '+error.message;return;}
   $('fxMsg').textContent='บันทึกเป็นฉบับร่างแล้ว — ไปแท็บ "ยิง Push" เพื่อทดลองนับและส่งจริง';
