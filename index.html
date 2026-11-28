@@ -143,6 +143,7 @@ pre{font-family:inherit}
       <select id="segSel" style="margin:0"></select>
       <button class="ghost" id="oaReload" title="รีเฟรชรายการ OA">⟳</button>
     </div>
+    <div id="tagChips" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div>
     <p class="msg" id="segSummary" style="margin:7px 0 0"></p>
   </div>
 
@@ -244,6 +245,38 @@ pre{font-family:inherit}
     <div class="card"><h2>เหตุการณ์ล่าสุด (20 รายการ)</h2><div id="monEvents"></div></div>
   </div>
 
+  <!-- ===== Flex: นำเข้า JSON ===== -->
+  <div id="pane-flex" class="hide">
+    <div class="card">
+      <h2>นำเข้าเทมเพลต Flex (JSON)</h2>
+      <p class="msg" style="margin:0 0 10px">
+        เอาไฟล์ JSON ที่ออกแบบไว้ (จาก LINE Flex Simulator / เครื่องมืออื่น) มาวางหรือแนบไฟล์ —
+        ระบบจะตรวจลิงก์/ขนาดป้ายปุ่ม/รูป แล้วบันทึกเป็นเทมเพลต
+      </p>
+      <input type="file" id="fxFile" accept=".json,application/json"/>
+      <textarea id="fxRaw" rows="7" placeholder='วาง JSON ที่นี่ เช่น {"type":"flex","altText":"โปร","contents":{"type":"bubble",...}}'></textarea>
+      <input id="fxName" placeholder="ชื่อเทมเพลต (เว้นว่าง = ใช้ altText)"/>
+      <button class="btn2" id="fxCheck">ตรวจสอบ + พรีวิว</button>
+      <button class="btn" id="fxSaveTpl" style="margin-top:8px">บันทึกเป็นเทมเพลต</button>
+      <p class="msg" id="fxMsg"></p>
+    </div>
+    <div class="card" id="fxPreviewCard" style="display:none">
+      <h2>ตัวอย่างการ์ด</h2>
+      <div id="fxPreviewBody"></div>
+    </div>
+    <div class="card"><h2>เทมเพลตที่บันทึกไว้</h2><div id="tplList"></div></div>
+  </div>
+
+  <!-- ===== ตรวจระบบ ===== -->
+  <div id="pane-monitor" class="hide">
+    <div class="card">
+      <h2>สุขภาพ OA / Webhook</h2>
+      <p class="msg" style="margin:0">ดูว่า OA ไหนเงียบผิดปกติ · มี error ล่าสุดอะไร · ต้องแก้ตรงไหน</p>
+    </div>
+    <div id="monList"></div>
+    <div class="card"><h2>เหตุการณ์ล่าสุด (20 รายการ)</h2><div id="monEvents"></div></div>
+  </div>
+
   <!-- ===== Flex Builder ===== -->
   <div id="pane-flex" class="hide">
     <div class="card">
@@ -301,6 +334,7 @@ let tab='home';
 let oaSelValue='';
 let segValue='all';
 let SEGMENTS={};
+let selectedTags=[];
 
 async function loadOaOptions(){
   const {data}=await sb.from('crm_oas').select('slug,name').order('created_at');
@@ -316,12 +350,27 @@ $('segSel').onchange=()=>{ segValue=$('segSel').value; updateSegSummary(); };
 function segmentPayload(){
   const seg={ preset: segValue };
   if(oaSelValue) seg.oa=oaSelValue;
+  if(selectedTags.length) seg.tags=selectedTags;
   return seg;
+}
+async function loadTagChips(){
+  const {data}=await sb.from('crm_contacts').select('tags').limit(1000);
+  const set=new Set();
+  for(const r of (data||[])) for(const t of (r.tags||[])) set.add(String(t));
+  const tags=[...set].sort();
+  $('tagChips').innerHTML=tags.length? tags.map(t=>
+    `<button class="ghost" data-tag="${esc(t)}" style="padding:5px 10px;font-size:11.5px;${selectedTags.includes(t)?'background:linear-gradient(96deg,#ff2d55,#ffcf5c);color:#1a0308;border-color:transparent':''}">${esc(t)}</button>`
+  ).join('') : '<span class="msg" style="margin:0">ยังไม่มีแท็กในระบบ (เพิ่มได้ตอนนำเข้า: คอลัมน์ tags)</span>';
+  $('tagChips').querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{
+    const t=b.dataset.tag;
+    selectedTags = selectedTags.includes(t) ? selectedTags.filter(x=>x!==t) : [...selectedTags,t];
+    loadTagChips(); updateSegSummary();
+  });
 }
 function updateSegSummary(){
   const {describe}=window.__SEG||{};
   if(!describe){ return; }
-  $('segSummary').textContent='เป้าหมาย: '+describe({ preset: segValue, oa: oaSelValue });
+  $('segSummary').textContent='เป้าหมาย: '+describe({ preset: segValue, oa: oaSelValue, tags: selectedTags });
 }
 async function initSegments(){
   const mod=await import('./segments.mjs');
@@ -358,6 +407,7 @@ async function boot(){
   $('login').classList.add('hide');$('app').classList.remove('hide');$('doLogout').style.display='';
   await initSegments();
   await loadOaOptions();
+  await loadTagChips();
   loadHome();
 }
 
@@ -543,107 +593,92 @@ async function loadTeam(){
   $('teamList').innerHTML=html;
 }
 
-/* ---------- Flex Builder ---------- */
-let fxReady=false;
+/* ---------- Flex: นำเข้า JSON / เทมเพลต ---------- */
+let fxParsed=null, fxReady=false;
 async function initFlex(){
-  if(fxReady){ return; }
-  const {TEMPLATES}=await import('./flex.mjs');
-  const sel=$('fxTpl');
-  sel.innerHTML=Object.entries(TEMPLATES).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');
-  sel.onchange=()=>{ const t=sel.value;
-    $('fxMenu').classList.toggle('hide', t!=='menu');
-    $('fxBal').classList.toggle('hide', t!=='balance');
-    $('fxImg').classList.toggle('hide', t!=='promo');
-  };
-  $('fxPreview').onclick=()=>doPreview();
-  $('fxSave').onclick=()=>saveFlex();
-  sel.onchange();
+  if(fxReady){ loadTemplates(); return; }
+  $('fxFile').onchange=async(e)=>{ const f=e.target.files[0]; if(!f) return; $('fxRaw').value=await f.text(); $('fxMsg').textContent='อ่านไฟล์: '+f.name; };
+  $('fxCheck').onclick=()=>checkFlex();
+  $('fxSaveTpl').onclick=()=>saveTemplate();
   fxReady=true;
+  loadTemplates();
 }
 
-async function buildFx(){
-  const {TEMPLATES,buildFlex,validateFlex}=await import('./flex.mjs');
-  const t=$('fxTpl').value;
-  const f={ title:$('fxTitle').value.trim(), subtitle:$('fxSub').value.trim(), imageUrl:$('fxImg').value.trim(),
-    buttonLabel:$('fxBtnLabel').value.trim(), buttonUrl:$('fxBtnUrl').value.trim(),
-    b1Label:$('fxB1L').value.trim(), b1Url:$('fxB1U').value.trim(),
-    b2Label:$('fxB2L').value.trim(), b2Url:$('fxB2U').value.trim(),
-    b3Label:$('fxB3L').value.trim(), b3Url:$('fxB3U').value.trim(),
-    row1Label:$('fxR1L').value.trim(), row1Value:$('fxR1V').value.trim(),
-    row2Label:$('fxR2L').value.trim(), row2Value:$('fxR2V').value.trim() };
-  for(const k of Object.keys(f)) if(!f[k]) delete f[k];
-  const fx=buildFlex(t,f);
-  return {fx, problems: validateFlex(fx), template:t, fields:f};
+async function checkFlex(){
+  const mod=await import('./flexjson.mjs');
+  const raw=($('fxRaw').value||'').trim();
+  if(!raw){$('fxMsg').className='msg err';$('fxMsg').textContent='ยังไม่มี JSON';return;}
+  const r=mod.parseFlexJson(raw);
+  $('fxMsg').className=r.ok?'msg':'msg err';
+  $('fxMsg').textContent=r.ok
+    ? ('ใช้ได้ · ข้อความสำรอง: '+(r.autoAlt?'(สร้างอัตโนมัติ) ':'')+r.altText)
+    : ('ต้องแก้: '+r.error);
+  if(!r.ok){ $('fxPreviewCard').style.display='none'; fxParsed=null; return; }
+  fxParsed=r;
+  if(!$('fxName').value.trim()) $('fxName').value=mod.suggestName(r.altText);
+  renderFlexPreview(r.contents);
+  $('fxPreviewCard').style.display='';
 }
 
-async function doPreview(){
-  const {fx,problems}=await buildFx();
-  const b=fx.contents;
-  const hero=b.hero?`<div style="height:96px;border-radius:10px;background:linear-gradient(120deg,#3a1d24,#5a2a33);margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#ffcf5c;font-size:11px">รูปโปรโมชั่น</div>`:'';
-  const texts=(b.body.contents||[]).map(c=>{
-    if(c.type==='text') return `<div style="font-size:${c.size==='lg'?15:12.5}px;color:${c.size==='lg'?'#fff4e8':'#c9b4ad'};font-weight:${c.weight==='bold'?700:400};margin-bottom:4px">${esc(c.text)}</div>`;
+function renderFlexPreview(contents){
+  const b=contents;
+  const hero=b.hero?`<div style="height:96px;border-radius:10px;background:linear-gradient(120deg,#3a1d24,#5a2a33);margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#ffcf5c;font-size:11px">รูปภาพ</div>`:'';
+  const texts=((b.body&&b.body.contents)||[]).map(c=>{
+    if(c.type==='text') return `<div style="font-size:${c.size==='lg'?15:12.5}px;color:${c.weight==='bold'?'#fff4e8':'#c9b4ad'};font-weight:${c.weight==='bold'?700:400};margin-bottom:4px">${esc(c.text)}</div>`;
     if(c.type==='separator') return '<hr style="border:0;border-top:1px solid rgba(255,45,85,.25);margin:8px 0">';
-    if(c.type==='box'){ const [l,v]=c.contents;
-      return `<div class="row" style="justify-content:space-between;font-size:12px;padding:3px 0">
-        <span style="color:#a08d88">${esc(l.text)}</span><span style="color:#ffcf5c">${esc(v.text)}</span></div>`; }
+    if(c.type==='image') return '<div style="height:70px;border-radius:8px;background:#2a161c;margin:6px 0"></div>';
+    if(c.type==='box'){ const kids=(c.contents||[]).filter(x=>x.type==='text');
+      if(kids.length===2) return `<div class="row" style="justify-content:space-between;font-size:12px;padding:3px 0">
+        <span style="color:#a08d88">${esc(kids[0].text)}</span><span style="color:#ffcf5c">${esc(kids[1].text)}</span></div>`;
+      return kids.map(k=>`<div style="font-size:12px;color:#c9b4ad">${esc(k.text)}</div>`).join('');
+    }
     return '';
   }).join('');
-  const btns=((b.footer&&b.footer.contents)||[]).map(x=>
+  const btns=((b.footer&&b.footer.contents)||[]).filter(x=>x.type==='button').map(x=>
     `<div style="margin-top:6px;padding:10px;text-align:center;border-radius:9px;font-size:13px;font-weight:700;
       ${x.style==='primary'?'background:linear-gradient(96deg,#ff2d55,#ffcf5c);color:#1a0308':x.style==='secondary'?'border:1px solid rgba(255,207,92,.5);color:#ffe9a8':'color:#ff5c78;text-decoration:underline'}">
-      ${esc(x.action.label)}</div>`).join('');
-  $('fxPreviewCard').style.display='';
-  $('fxPreviewBody').innerHTML=`<div class="card" style="margin:0;background:linear-gradient(170deg,#1b0d11,#0d0608)">${hero}${texts}${btns}</div>`;
-  $('fxMsg').className=problems.length?'msg err':'msg';
-  $('fxMsg').textContent=problems.length? 'ต้องแก้: '+problems.join(' · ') : 'ตัวอย่างใช้ได้ — กดบันทึกเพื่อสร้างแคมเปญ';
+      ${esc((x.action||{}).label||'ปุ่ม')}</div>`).join('');
+  $('fxPreviewBody').innerHTML=`<div class="card" style="margin:0;background:linear-gradient(170deg,#1b0d11,#0d0608)">${hero}${texts}${btns||''}</div>`;
 }
 
-async function saveFlex(){
-  const {fx,problems,template}=await buildFx();
-  if(problems.length){$('fxMsg').className='msg err';$('fxMsg').textContent='แก้ก่อน: '+problems.join(' · ');return;}
-  const segment=segmentPayload();
-  const {error}=await sb.from('crm_campaigns').insert([{ title:'Flex: '+(fx.altText||template), body:fx.altText||'flex', segment, flex:fx, status:'draft' }]);
+async function saveTemplate(){
+  if(!fxParsed){ await checkFlex(); if(!fxParsed) return; }
+  const name=($('fxName').value||'').trim() || fxParsed.altText;
+  const {error}=await sb.from('crm_flex_templates').insert([{ name, alt_text:fxParsed.altText, contents:fxParsed.contents, source:'import' }]);
   if(error){$('fxMsg').className='msg err';$('fxMsg').textContent='บันทึกไม่สำเร็จ: '+error.message;return;}
-  $('fxMsg').textContent='บันทึกเป็นฉบับร่างแล้ว — ไปแท็บ "ยิง Push" เพื่อทดลองนับและส่งจริง';
-  loadCampaigns();
+  $('fxMsg').textContent='บันทึกเทมเพลตแล้ว: '+name;
+  loadTemplates();
 }
 
-/* ---------- ตรวจระบบ ---------- */
-const ago=(iso)=>{ if(!iso) return 'ยังไม่เคยมี event';
-  const d=(Date.now()-new Date(iso).getTime())/60000;
-  if(d<1) return 'เมื่อสักครู่';
-  if(d<60) return Math.round(d)+' นาทีที่แล้ว';
-  if(d<1440) return Math.round(d/60)+' ชั่วโมงที่แล้ว';
-  return Math.round(d/1440)+' วันที่แล้ว'; };
-
-async function loadMonitor(){
-  const {data:oas,error}=await sb.from('crm_oas').select('slug,name,status,last_event_at,last_error,legacy_webhook').order('created_at');
-  if(error){$('monList').innerHTML='<div class="card"><p class="msg err">'+esc(error.message)+'</p></div>';return;}
-  $('monList').innerHTML=(oas||[]).map(o=>{
-    const silent=!o.last_event_at || (Date.now()-new Date(o.last_event_at).getTime())>86400000;
-    const tone=o.status!=='active'?'var(--muted)':(silent?'#ffb44d':'#7ef2a8');
-    const label=o.status!=='active'?'หยุดใช้งาน':(silent?'เงียบผิดปกติ (>24 ชม.)':'ทำงานปกติ');
-    return `<div class="card">
-      <div class="row" style="justify-content:space-between">
-        <b style="font-size:13.5px">${esc(o.name)}</b>
-        <span class="badge" style="color:${tone};border-color:${tone}">${label}</span>
+async function loadTemplates(){
+  const {data,error}=await sb.from('crm_flex_templates').select('*').order('created_at',{ascending:false}).limit(30);
+  if(error){$('tplList').innerHTML='<p class="msg err">'+esc(error.message)+'</p>';return;}
+  $('tplList').innerHTML=(data||[]).map(t=>`
+    <div style="border-bottom:1px solid rgba(255,45,85,.12);padding:9px 0">
+      <div style="font-size:13px;font-weight:600">${esc(t.name)}</div>
+      <div style="font-size:11px;color:var(--muted)">${esc((t.alt_text||'').slice(0,60))}</div>
+      <div class="row" style="margin-top:6px">
+        <button class="ghost" data-view="${t.id}">ดูตัวอย่าง</button>
+        <button class="ghost" data-camp="${t.id}" style="color:var(--gold)">สร้างแคมเปญ</button>
       </div>
-      <div style="font-size:11.5px;color:var(--muted);margin-top:5px">
-        event ล่าสุด: ${esc(ago(o.last_event_at))}<br/>
-        ส่งต่อไประบบแชทเดิม: ${o.legacy_webhook?'✅ ตั้งค่าแล้ว':'⚠️ ใช้ค่าเริ่มต้นของ Worker'}<br/>
-        Webhook: ${esc(location.origin)}/webhook/${esc(o.slug)}
-      </div>
-      ${o.last_error?`<p class="msg err" style="margin-top:6px">error ล่าสุด: ${esc(o.last_error)}</p>`:''}
-    </div>`;
-  }).join('')||'<div class="card"><p class="msg">ยังไม่มี OA — เพิ่มที่แท็บ OA ก่อน</p></div>';
+    </div>`).join('') || '<p class="msg">ยังไม่มีเทมเพลต — นำเข้า JSON ด้านบน</p>';
 
-  const {data:ev}=await sb.from('crm_events').select('kind,created_at,detail').order('created_at',{ascending:false}).limit(20);
-  $('monEvents').innerHTML=(ev||[]).map(e=>`
-    <div class="row" style="justify-content:space-between;border-bottom:1px solid rgba(255,45,85,.12);padding:6px 0">
-      <span style="font-size:12px">${esc(e.kind)}</span>
-      <span style="font-size:10.5px;color:var(--muted)">${esc(ago(e.created_at))}</span>
-    </div>`).join('')||'<p class="msg">ยังไม่มีเหตุการณ์</p>';
+  $('tplList').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+    const t=(data||[]).find(x=>String(x.id)===b.dataset.view);
+    if(!t) return; renderFlexPreview(t.contents); $('fxPreviewCard').style.display='';
+  });
+  $('tplList').querySelectorAll('[data-camp]').forEach(b=>b.onclick=async()=>{
+    const t=(data||[]).find(x=>String(x.id)===b.dataset.camp);
+    if(!t) return;
+    const {error}=await sb.from('crm_campaigns').insert([{
+      title:'Flex: '+t.name, body:t.alt_text||t.name, segment:segmentPayload(),
+      flex:{ altText:t.alt_text||t.name, contents:t.contents }, status:'draft'
+    }]);
+    if(error){alert('สร้างแคมเปญไม่สำเร็จ: '+error.message);return;}
+    alert('สร้างแคมเปญฉบับร่างแล้ว — ไปแท็บ "ยิง Push" เพื่อทดลองนับแล้วส่งจริง');
+  });
 }
+
 
 boot();
 </script></body></html>
