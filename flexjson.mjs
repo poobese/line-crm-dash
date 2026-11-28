@@ -15,8 +15,8 @@ export function parseFlexJson(input) {
   const altText = String(obj.altText || obj.alt_text || '').trim();
   let contents = obj.contents ?? (obj.type === 'bubble' ? obj : null);
   if (!contents) return { ok: false, error: "ไม่พบ 'contents' หรือ bubble ในไฟล์" };
-  if (contents.type && contents.type !== 'bubble') {
-    return { ok: false, error: "ตอนนี้รองรับเฉพาะ bubble (พบ '" + contents.type + "')" };
+  if (contents.type && !['bubble', 'carousel'].includes(contents.type)) {
+    return { ok: false, error: "รองรับเฉพาะ bubble/carousel (พบ '" + contents.type + "')" };
   }
   if (!contents.type) contents = { type: 'bubble', ...contents };
 
@@ -49,7 +49,15 @@ export function guessAlt(contents) {
 /** ตรวจลิมิตที่ LINE บังคับ + กันลิงก์อันตราย */
 export function validateFlexContents(contents) {
   const problems = [];
-  if (!contents || contents.type !== 'bubble') { problems.push('contents ต้องเป็น bubble'); return problems; }
+  if (!contents) { problems.push('ไม่พบ contents'); return problems; }
+  if (contents.type === 'carousel') {
+    const bs = contents.contents || [];
+    if (!bs.length) problems.push('carousel ไม่มี bubble ข้างใน');
+    if (bs.length > 12) problems.push('carousel เกิน 12 การ์ด');
+    for (const b of bs) problems.push(...validateFlexContents(b));
+    return problems;
+  }
+  if (contents.type !== 'bubble') { problems.push('contents ต้องเป็น bubble หรือ carousel'); return problems; }
   const walk = (o) => {
     if (!o || typeof o !== 'object') return;
     if (o.type === 'button') {

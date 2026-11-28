@@ -649,29 +649,15 @@ async function checkFlex(){
   if(!r.ok){ $('fxPreviewCard').style.display='none'; fxParsed=null; return; }
   fxParsed=r;
   if(!$('fxName').value.trim()) $('fxName').value=mod.suggestName(r.altText);
-  renderFlexPreview(r.contents);
+  await renderFlexPreview(r.contents);
   $('fxPreviewCard').style.display='';
 }
 
-function renderFlexPreview(contents){
-  const b=contents;
-  const hero=b.hero?`<div style="height:96px;border-radius:10px;background:linear-gradient(120deg,#3a1d24,#5a2a33);margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#ffcf5c;font-size:11px">รูปภาพ</div>`:'';
-  const texts=((b.body&&b.body.contents)||[]).map(c=>{
-    if(c.type==='text') return `<div style="font-size:${c.size==='lg'?15:12.5}px;color:${c.weight==='bold'?'#fff4e8':'#c9b4ad'};font-weight:${c.weight==='bold'?700:400};margin-bottom:4px">${esc(c.text)}</div>`;
-    if(c.type==='separator') return '<hr style="border:0;border-top:1px solid rgba(255,45,85,.25);margin:8px 0">';
-    if(c.type==='image') return '<div style="height:70px;border-radius:8px;background:#2a161c;margin:6px 0"></div>';
-    if(c.type==='box'){ const kids=(c.contents||[]).filter(x=>x.type==='text');
-      if(kids.length===2) return `<div class="row" style="justify-content:space-between;font-size:12px;padding:3px 0">
-        <span style="color:#a08d88">${esc(kids[0].text)}</span><span style="color:#ffcf5c">${esc(kids[1].text)}</span></div>`;
-      return kids.map(k=>`<div style="font-size:12px;color:#c9b4ad">${esc(k.text)}</div>`).join('');
-    }
-    return '';
-  }).join('');
-  const btns=((b.footer&&b.footer.contents)||[]).filter(x=>x.type==='button').map(x=>
-    `<div style="margin-top:6px;padding:10px;text-align:center;border-radius:9px;font-size:13px;font-weight:700;
-      ${x.style==='primary'?'background:linear-gradient(96deg,#ff2d55,#ffcf5c);color:#1a0308':x.style==='secondary'?'border:1px solid rgba(255,207,92,.5);color:#ffe9a8':'color:#ff5c78;text-decoration:underline'}">
-      ${esc((x.action||{}).label||'ปุ่ม')}</div>`).join('');
-  $('fxPreviewBody').innerHTML=`<div class="card" style="margin:0;background:linear-gradient(170deg,#1b0d11,#0d0608)">${hero}${texts}${btns||''}</div>`;
+async function renderFlexPreview(contents){
+  const {renderFlex}=await import('./flexrender.mjs');
+  $('fxPreviewBody').innerHTML =
+    '<div style="background:#8b8b8b;border-radius:14px;padding:14px 10px;display:flex;justify-content:center;overflow:hidden">'
+    + renderFlex(contents, { width: 300 }) + '</div>';
 }
 
 async function saveTemplate(){
